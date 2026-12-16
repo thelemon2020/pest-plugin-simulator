@@ -892,3 +892,28 @@ it('taps a key on the iOS software keyboard where it is', function () {
     expect($driver->swipes)->toBe([])
         ->and($driver->taps)->toBe([[360.0, 790.0]]);
 });
+
+it('waits for the splash to leave before it taps a control under it', function () {
+    $app = control('Simulator Sample', ['role' => 'Other', 'center' => [201.0, 437.0], 'frame' => [0.0, 0.0, 402.0, 874.0]]);
+    $pay = control('Pay', ['center' => [53.5, 380.7]]);
+    $splash = control('LaunchImage', ['role' => 'Image', 'center' => [201.0, 437.0], 'frame' => [0.0, 0.0, 402.0, 874.0]]);
+    $driver = new FakeDriver([[$app, $pay, $splash], [$app, $pay, $splash], [$app, $pay]]);
+
+    (new Screen($driver, timeoutSeconds: 5))->tap('Pay');
+
+    expect($driver->taps)->toBe([[53.5, 380.7]])
+        ->and($driver->descriptions)->toBe(3);
+});
+
+it('taps at once beside a launch image that does not cover the app', function () {
+    $app = control('Simulator Sample', ['role' => 'Other', 'center' => [201.0, 437.0], 'frame' => [0.0, 0.0, 402.0, 874.0]]);
+    $picture = control('LaunchImage', ['role' => 'Image', 'center' => [100.0, 100.0], 'frame' => [50.0, 50.0, 100.0, 100.0]]);
+    $driver = new FakeDriver([[$app, control('Pay'), $picture]]);
+    $start = microtime(true);
+
+    (new Screen($driver, timeoutSeconds: 5))->tap('Pay');
+
+    expect($driver->taps)->toHaveCount(1)
+        ->and($driver->descriptions)->toBe(1)
+        ->and(microtime(true) - $start)->toBeLessThan(0.2);
+});

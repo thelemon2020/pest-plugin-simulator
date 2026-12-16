@@ -561,7 +561,75 @@ final class IosDriver implements Driver
             if (! str_contains($message, 'no such process') && ! str_contains($message, 'nothing to terminate')) {
                 throw $exception;
             }
+
+            $this->stopLeftover();
         }
+    }
+
+    /**
+     * simctl can say there is nothing to terminate while the app is still on screen. On
+     * GitHub's macOS runner it did that for the first app a link started after the one
+     * native:run launched, in two runs of two. The test then copied its database under
+     * the running app, and the link went to that app, which stayed on the last test's
+     * screen. launchd inside the Simulator still lists the app, and stops it. Each launch
+     * is its own job: UIKitApplication:<bundle id>[<tag>][rb-legacy], with a pid while it
+     * runs.
+     */
+    private function stopLeftover(): void
+    {
+        $deadline = microtime(true) + self::LEFTOVER_SECONDS;
+
+        while (true) {
+            try {
+                $jobs = $this->command->run('xcrun', ['simctl', 'spawn', $this->udid(), 'launchctl', 'list']);
+            } catch (SimulatorException) {
+                return;
+            }
+
+            $labels = self::runningJobs($jobs, $this->configuration->bundleId());
+
+            if ($labels === [] || microtime(true) >= $deadline) {
+                return;
+            }
+
+            VerboseLog::note('simctl found nothing to terminate, and launchd still runs '.implode(', ', $labels).'; stopping it');
+
+            foreach ($labels as $label) {
+                try {
+                    $this->command->run('xcrun', ['simctl', 'spawn', $this->udid(), 'launchctl', 'stop', $label]);
+                } catch (SimulatorException) {
+                }
+            }
+
+            usleep(250_000);
+        }
+    }
+
+    private const LEFTOVER_SECONDS = 5.0;
+
+    /**
+     * The app's jobs that have a process, from `launchctl list`: a pid, a status, and a
+     * label, split by tabs.
+     *
+     * @return list<string>
+     */
+    private static function runningJobs(string $jobs, string $bundle): array
+    {
+        $labels = [];
+
+        foreach (explode("\n", $jobs) as $line) {
+            $columns = preg_split('/\s+/', trim($line), 3);
+
+            if ($columns === false || count($columns) < 3 || ! ctype_digit($columns[0])) {
+                continue;
+            }
+
+            if (str_starts_with($columns[2], "UIKitApplication:{$bundle}[")) {
+                $labels[] = $columns[2];
+            }
+        }
+
+        return $labels;
     }
 
     public function describe(?string $treePath = null): array

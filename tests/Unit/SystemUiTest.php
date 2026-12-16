@@ -222,7 +222,10 @@ it('carries on when the ios tree cannot be read or the app has already quit', fu
 
     systemUiIosDriver($command, $client)->closeSystemUi(false);
 
-    expect($command->calls)->toHaveCount(1);
+    expect(array_column($command->calls, 1))->toBe([
+        ['simctl', 'terminate', 'UDID', 'com.example.app'],
+        ['simctl', 'spawn', 'UDID', 'launchctl', 'list'],
+    ]);
 });
 
 /**

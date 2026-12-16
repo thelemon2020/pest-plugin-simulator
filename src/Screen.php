@@ -87,6 +87,12 @@ final class Screen
      */
     private ?float $sheetSeen = null;
 
+    /** Whether the last read had NativePHP's splash over the app (see awaitSplash()). */
+    private bool $splashUp = false;
+
+    /** Whether awaitSplash() is reading. Its reads can tap the "Open in" prompt, which waits too. */
+    private bool $awaitingSplash = false;
+
     /**
      * The public call under way, for the trace a failure saves (see Trace).
      *
@@ -2213,8 +2219,9 @@ final class Screen
     }
 
     /**
-     * Notes when a sheet or alert first showed up, for presented(). read() notes it before it
-     * answers the "Open in" prompt, so that tap waits out the prompt's slide-in too.
+     * Notes when a sheet or alert first showed up, and whether NativePHP's splash is up, for
+     * presented(). read() notes it before it answers the "Open in" prompt, so that tap waits
+     * out the prompt's slide-in too.
      *
      * @param  list<Element>  $elements
      */
@@ -2222,6 +2229,7 @@ final class Screen
     {
         $presenting = $this->finder->hasSheet($elements) || $this->finder->hasAlert($elements);
         $this->sheetSeen = $presenting ? ($this->sheetSeen ?? microtime(true)) : null;
+        $this->splashUp = $this->finder->hasSplash($elements);
     }
 
     /**
@@ -2347,10 +2355,18 @@ final class Screen
      * Every touch waits, not only one at a control locate() found: goBack(), alert(),
      * share(), and the photo picker find their control their own way, and the system
      * sheets and pickers they answer slide in like any other.
+     *
+     * NativePHP's splash takes every touch while it covers the app (see awaitSplash()).
      */
     private function presented(): void
     {
-        if ($this->sheetSeen === null || $this->timeoutSeconds <= 0) {
+        if ($this->timeoutSeconds <= 0) {
+            return;
+        }
+
+        $this->awaitSplash();
+
+        if ($this->sheetSeen === null) {
             return;
         }
 
@@ -2360,6 +2376,45 @@ final class Screen
             $this->tally('sheetWait', $left);
             usleep((int) round($left * 1_000_000));
         }
+    }
+
+    /**
+     * Reads until NativePHP's iOS splash is gone. The app draws its first screen under the
+     * splash, so a read can find the control while the splash still covers it, and a tap
+     * then lands on the splash and does nothing. On GitHub's macOS runner that dropped the
+     * Pay tap of a freshly opened screen in four runs: the first read had only the splash,
+     * the next had the screen under it, and the tap went out on that one. On an idle Mac
+     * the splash is gone 0.1 seconds after the screen first shows under it.
+     */
+    private function awaitSplash(): void
+    {
+        if (! $this->splashUp || $this->awaitingSplash) {
+            return;
+        }
+
+        $deadline = $this->deadline();
+        $started = microtime(true);
+        $this->awaitingSplash = true;
+
+        try {
+            while (microtime(true) < $deadline) {
+                usleep(100_000);
+
+                try {
+                    $this->read();
+                } catch (SimulatorException) {
+                    continue;
+                }
+
+                if (! $this->finder->hasSplash($this->screenElements)) {
+                    break;
+                }
+            }
+        } finally {
+            $this->awaitingSplash = false;
+        }
+
+        $this->tally('splashWait', microtime(true) - $started);
     }
 
     /**

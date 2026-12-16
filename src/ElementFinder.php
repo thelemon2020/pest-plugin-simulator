@@ -690,6 +690,36 @@ final class ElementFinder
     }
 
     /**
+     * NativePHP's iOS splash is up: the LaunchImage it lays over the whole app until the
+     * first screen is ready, then fades out. The screen is drawn under it first, so a read
+     * can have the screen's controls and the splash on top of them. Only an image as large
+     * as the app counts, not a LaunchImage shown as a picture.
+     *
+     * @param  list<Element>  $elements
+     */
+    public function hasSplash(array $elements): bool
+    {
+        $app = null;
+
+        foreach ($elements as $element) {
+            $frame = $element['frame'] ?? null;
+
+            if ($frame === null) {
+                continue;
+            }
+
+            $app ??= $frame;
+
+            if (($element['role'] ?? null) === 'Image' && $element['label'] === 'LaunchImage'
+                && $frame[2] >= $app[2] - 1 && $frame[3] >= $app[3] - 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The top of the iOS sheet that is up: the first control after the dimming view the
      * sheet lays over the screen behind it, which is its grabber. Null with no sheet.
      *

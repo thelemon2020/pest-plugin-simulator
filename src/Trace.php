@@ -46,7 +46,7 @@ final class Trace
         $step['started'] = round($started - self::$began, 3);
         $step['seconds'] = round((float) $step['seconds'], 3);
 
-        foreach (['sheetWait', 'settleWait'] as $wait) {
+        foreach (['sheetWait', 'splashWait', 'settleWait'] as $wait) {
             if (isset($step[$wait])) {
                 $step[$wait] = round((float) $step[$wait], 3);
             }
@@ -153,7 +153,7 @@ final class Trace
                 .(($step['settled'] ?? false) ? '' : ', never settled');
         }
 
-        foreach (['sheetWait' => 'for a sheet', 'settleWait' => 'for scrolling to stop'] as $key => $reason) {
+        foreach (['sheetWait' => 'for a sheet', 'splashWait' => 'for the splash screen', 'settleWait' => 'for scrolling to stop'] as $key => $reason) {
             if (($step[$key] ?? 0) > 0) {
                 $details[] = sprintf('waited %.2fs %s', $step[$key], $reason);
             }
