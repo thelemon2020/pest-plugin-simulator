@@ -139,7 +139,9 @@ runs:
       env:
         PEST_ARGUMENTS: ${{ inputs.pest-arguments }}
       run: |
-        set -uo pipefail
+        # Not -e or -u: no step here fails the job, and bash 3.2, which macOS has,
+        # takes an empty array for an unset one under -u.
+        set +eu -o pipefail
         export LC_ALL=en_US.UTF-8
         took() { echo "$1 took $(( SECONDS - $2 ))s"; }
 
