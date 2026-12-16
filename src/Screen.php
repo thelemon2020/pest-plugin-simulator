@@ -1653,7 +1653,7 @@ final class Screen
         } while (microtime(true) < $deadline);
 
         $message = match (true) {
-            $database === null => $error?->getMessage() ?? "Could not read the app's database.",
+            $database === null => $error->getMessage(),
             ! DeviceDatabase::hasTable($database, $table) => "The device's database has no [{$table}] table.",
             $error instanceof SimulatorException => $error->getMessage(),
             $error !== null => "Could not check the device's [{$table}] table: ".$error->getMessage(),
@@ -1728,7 +1728,7 @@ final class Screen
                     $this->note('different', round($share, 5));
 
                     if ($share <= $threshold) {
-                        Assert::assertTrue($share <= $threshold);
+                        Assert::assertThat($share, Assert::logicalNot(Assert::greaterThan($threshold)));
 
                         return;
                     }
