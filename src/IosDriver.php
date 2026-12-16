@@ -61,6 +61,13 @@ final class IosDriver implements Driver
     /** @var array{0: float, 1: float} */
     private array $viewport = [390.0, 844.0];
 
+    /**
+     * Set when the plugin turned the Simulator but idb could not read how it was turned.
+     * There idb also takes touches in the upright screen's points, while the accessibility
+     * tree reports the turned app's own. See upright().
+     */
+    private bool $turnUnread = false;
+
     /** @var array<string, list<OpenPrompt>> keyed by Simulator */
     private array $openPrompts = [];
 
@@ -638,12 +645,34 @@ final class IosDriver implements Driver
 
     public function tap(float $x, float $y): void
     {
-        $this->touch(Hid::tap($x, $y), self::TAP_HOLD_MICROSECONDS);
+        $this->touch(Hid::tap(...$this->upright($x, $y)), self::TAP_HOLD_MICROSECONDS);
     }
 
     public function press(float $x, float $y, float $seconds = 0.8): void
     {
-        $this->touch(Hid::tap($x, $y), (int) round($seconds * 1_000_000));
+        $this->touch(Hid::tap(...$this->upright($x, $y)), (int) round($seconds * 1_000_000));
+    }
+
+    /**
+     * A point in the turned app, as idb takes it. Where idb can read how the Simulator is
+     * turned, it takes the app's own points: an iPhone 17 Pro on iOS 26.5 tapped the
+     * landscape tree's points as they were. Where it cannot, as on GitHub's macOS runner
+     * (iOS 26.4, "CoreDevice capability not supported") and a local iOS 27.2 Simulator, a
+     * tap at the landscape tree's "Controls" (95,154) landed three rows down, on "Items":
+     * idb had taken it as a point on the upright screen. The plugin turns landscape
+     * counter-clockwise, so the app's top edge lies along the upright screen's right edge.
+     *
+     * @return array{0: float, 1: float}
+     */
+    private function upright(float $x, float $y): array
+    {
+        [$width, $height] = $this->viewport;
+
+        if (! $this->turnUnread || $width <= $height) {
+            return [$x, $y];
+        }
+
+        return [$height - $y, $x];
     }
 
     /**
@@ -685,6 +714,8 @@ final class IosDriver implements Driver
     public function swipe(float $x1, float $y1, float $x2, float $y2, float $seconds = 0.3): void
     {
         $this->typing = false;
+        [$x1, $y1] = $this->upright($x1, $y1);
+        [$x2, $y2] = $this->upright($x2, $y2);
         $this->client()->stream('hid', Hid::swipe($x1, $y1, $x2, $y2, $seconds), $seconds);
     }
 
@@ -693,6 +724,8 @@ final class IosDriver implements Driver
         $this->typing = false;
         [$width, $height] = $this->viewport();
         [$x1, $y1, $x2, $y2] = Gesture::back($width, $height);
+        [$x1, $y1] = $this->upright($x1, $y1);
+        [$x2, $y2] = $this->upright($x2, $y2);
         // A flick from the bezel is read as a scroll. Back needs a slow drag.
         $this->client()->stream('hid', Hid::swipe($x1, $y1, $x2, $y2, 0.6), 0.6);
     }
@@ -1196,6 +1229,8 @@ final class IosDriver implements Driver
                 } catch (CompanionUnresponsive $unresponsive) {
                     throw $unresponsive;
                 } catch (SimulatorException) {
+                    $this->turnUnread = true;
+
                     return '0';
                 }
 

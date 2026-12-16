@@ -13,6 +13,7 @@ From 1.0 this package follows [semantic versioning](https://semver.org). The REA
 
 ### Fixed
 
+- **A tap on an iOS Simulator turned to landscape lands where it was aimed.** Where idb cannot read how the Simulator is turned, as on GitHub's macOS runner, it takes taps, presses and swipes as points on the upright screen. The plugin now turns each point from the app's landscape layout before it sends it.
 - **`rotate()` turns the iOS Simulator when idb cannot say how it is turned (#69).** On GitHub's macOS 26 runner, `get_orientation` fails. The plugin now turns the Simulator anyway, and puts back portrait at the end.
 
 ## [0.6.1] - 2026-11-02

@@ -29,6 +29,61 @@ it('swipes for a given duration and holds a press', function () {
         ->and($client->calls[1])->toBe(['streamPaced', 'hid', Hid::tap(50, 60), 800_000]);
 });
 
+it('sends upright points to a simulator it turned but could not read the turn of', function () {
+    $client = new RecordingClient;
+    $client->failing = ['get_orientation'];
+    $client->trees = [landscapeTree()];
+    $driver = iosInputDriver($client);
+
+    $driver->orientation('landscape');
+    $driver->describe();
+    $client->calls = [];
+
+    // The home screen's "Controls" row, read at 95,154 in the landscape tree. On GitHub's
+    // macOS runner a tap sent there as it was landed three rows down, on "Items".
+    $driver->tap(95, 154);
+    $driver->press(95, 154, 0.8);
+    $driver->swipe(100, 300, 100, 80, 0.15);
+
+    expect($client->calls)->toBe([
+        ['streamPaced', 'hid', Hid::tap(236, 95), 400_000],
+        ['streamPaced', 'hid', Hid::tap(236, 95), 800_000],
+        ['stream', 'hid', Hid::swipe(90, 100, 310, 100, 0.15), 0.15],
+    ]);
+});
+
+it('sends points as read to a simulator that says how it is turned', function () {
+    $client = new RecordingClient;
+    $client->answers['get_orientation'] = Protobuf::varintField(1, 1);
+    $client->trees = [landscapeTree()];
+    $driver = iosInputDriver($client);
+
+    $driver->orientation('landscape');
+    $driver->describe();
+    $client->calls = [];
+
+    $driver->tap(95, 154);
+
+    expect($client->calls)->toBe([['streamPaced', 'hid', Hid::tap(95, 154), 400_000]]);
+});
+
+it('sends points as read once the simulator it could not read is upright again', function () {
+    $client = new RecordingClient;
+    $client->failing = ['get_orientation'];
+    $client->trees = [landscapeTree(), portraitTree()];
+    $driver = iosInputDriver($client);
+
+    $driver->orientation('landscape');
+    $driver->describe();
+    $driver->orientation(null);
+    $driver->describe();
+    $client->calls = [];
+
+    $driver->tap(95, 154);
+
+    expect($client->calls)->toBe([['streamPaced', 'hid', Hid::tap(95, 154), 400_000]]);
+});
+
 it('waits for a tapped field to finish taking focus before the first key', function () {
     $tree = fn (array $elements): string => (string) json_encode(['elements' => $elements]);
     $field = ['type' => 'TextField', 'label' => 'Name', 'frame' => ['x' => 20, 'y' => 320, 'width' => 360, 'height' => 30]];
@@ -393,4 +448,20 @@ function failingClient(SimulatorException $failure): Client
             throw $this->failure;
         }
     };
+}
+
+function landscapeTree(): string
+{
+    return (string) json_encode(['elements' => [
+        ['type' => 'Application', 'label' => 'App', 'frame' => ['x' => 0, 'y' => 0, 'width' => 844, 'height' => 390]],
+        ['type' => 'StaticText', 'label' => 'Controls', 'frame' => ['x' => 60, 'y' => 144, 'width' => 70, 'height' => 20]],
+    ]]);
+}
+
+function portraitTree(): string
+{
+    return (string) json_encode(['elements' => [
+        ['type' => 'Application', 'label' => 'App', 'frame' => ['x' => 0, 'y' => 0, 'width' => 390, 'height' => 844]],
+        ['type' => 'StaticText', 'label' => 'Controls', 'frame' => ['x' => 60, 'y' => 144, 'width' => 70, 'height' => 20]],
+    ]]);
 }
