@@ -9,6 +9,7 @@ From 1.0 this package follows [semantic versioning](https://semver.org). The REA
 - **The API is set out for 1.0.** The README's Versions section lists it: the functions, `Screen`, the suite `mobile()` returns, `Configuration::configure()`, the exceptions, the command-line options, the environment variables, and the GitHub Actions' inputs. Every other class is now marked `@internal`.
 - **If you wrote your own `Driver`, or extended `Command`,** they are internal now. They can change in any release.
 - **The sample app and CI run NativePHP 4.7 (#67).** 4.6 is no longer run. From 4.7, NativePHP skips a frame that looks the same as the last one; the plugin lets each frame go out while a test's fakes are in place, so the app's fakes still record after every render.
+- **The sample app and CI run NativePHP 4.9.** The plugin's hooks into NativePHP work the same on 4.9. `docs/nativephp-idle-signal.patch` applies to 4.9.0.
 - **The "Early days" note is gone from the README.**
 
 ### Fixed
