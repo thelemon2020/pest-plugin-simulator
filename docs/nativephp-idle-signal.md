@@ -1,6 +1,6 @@
 # An idle signal for NativePHP
 
-This is a proposal for NativePHP (`nativephp/mobile`, first checked against 4.6.0), and the patch that was used to check it. [nativephp-idle-signal.patch](nativephp-idle-signal.patch) is the same change for 4.7.0; the diffs below are the 4.6.0 version. The plugin already reads the signal: see "Wait for the app, not the clock" in the README.
+This is a proposal for NativePHP (`nativephp/mobile`, first checked against 4.6.0), and the patch that was used to check it. [nativephp-idle-signal.patch](nativephp-idle-signal.patch) is the same change for 4.7.0, and applies to 4.9.0 too; the diffs below are the 4.6.0 version. The plugin already reads the signal: see "Wait for the app, not the clock" in the README.
 
 ## The problem
 
@@ -29,7 +29,7 @@ Three small pieces. Below is the patch that was applied to a sample app's `vendo
 
 ### What changed for 4.7
 
-`nativephp-idle-signal.patch` applies to 4.7.0 with `git apply`, from `vendor/nativephp/mobile`. Three things differ from the 4.6.0 diffs below:
+`nativephp-idle-signal.patch` applies to 4.7.0 with `git apply`, from `vendor/nativephp/mobile`. It applies to 4.9.0 too, but has only been built and run on 4.7.0. Three things differ from the 4.6.0 diffs below:
 
 - **Writing an event returns whether the queue took it.** On both platforms the native side now counts an event only when the write succeeds, so a refused write cannot leave the count above 0.
 - **The router drains the queue on a screen transition.** `NativeRouter::drainEvents()` takes every queued event before the buffers reset, and keeps only async completions and system backs. It counts each event it takes.

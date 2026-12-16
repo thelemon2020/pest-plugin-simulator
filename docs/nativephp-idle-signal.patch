@@ -296,7 +296,6 @@
 @@ -1,6 +1,16 @@
  package com.nativephp.mobile.ui.nativerender
  
- import android.util.Log
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.runtime.Composable
@@ -310,6 +309,7 @@
  import androidx.compose.runtime.mutableIntStateOf
  import androidx.compose.runtime.mutableLongStateOf
  import androidx.compose.runtime.mutableStateOf
+ import com.nativephp.mobile.utils.NativeLog
 @@ -24,6 +34,7 @@
          val treePublicationId = mutableLongStateOf(0L)
  

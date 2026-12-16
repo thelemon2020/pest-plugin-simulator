@@ -65,7 +65,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 |---|---|---|
 | PHP | 8.3 and newer | This package's tests on 8.3 and 8.4. The sample app on 8.5. |
 | Pest | 4 (PHPUnit 12) and 5 (PHPUnit 13) | This package's tests, on both. |
-| NativePHP | 4.7 | The sample app, on both devices. Notes below say where 4.6 differs, but 4.6 is no longer run. |
+| NativePHP | 4.7 to 4.9 | The sample app on 4.9, on both devices. 4.7 and 4.8 are not run. Notes below say where 4.6 differs, but 4.6 is no longer run. |
 | Laravel | 13 | The sample app. |
 | Android | API 36 | The Android device job, every pull request. |
 | iOS | 26 | The iOS device job, weekly, on GitHub's `macos-latest` runner. |
@@ -367,7 +367,7 @@ screen('/settings')
 
 `changeTab('Activity')` taps a tab in a `<native:tab-row>` or tab bar, and waits until it is the active one.
 
-`submit('Search…', 'Talk Talk')` types into the field, then presses the keyboard's return key. Leave the text off to press return in a field that has its text already. On Android, it performs the field's IME action. NativePHP 4.6 and 4.7 run a field's `@submit` only from the keyboard's own Done key, which Gboard does not show to a test, so `submit()` does not submit a NativePHP field on Android yet.
+`submit('Search…', 'Talk Talk')` types into the field, then presses the keyboard's return key. Leave the text off to press return in a field that has its text already. On Android, it performs the field's IME action. NativePHP 4.6 to 4.9 run a field's `@submit` only from the keyboard's own Done key, which Gboard does not show to a test, so `submit()` does not submit a NativePHP field on Android yet.
 
 `dismissSheet()` closes the sheet that is up. On iOS it drags the sheet down by its grabber, and waits until the sheet has gone. Android presses Back, which closes a bottom sheet. When no sheet is open, it presses Back on either platform, which goes back a screen.
 
@@ -970,7 +970,7 @@ The action needs a Linux runner: the emulator boots in time only with KVM, which
 | `app-directory` | `.` | The app's directory. |
 | `tests` | | The test files or directories to run. Empty runs the suites `phpunit.xml` lists. |
 | `pest-arguments` | | More arguments for Pest, such as `--filter=checkout`. `--android`, `--rebuild`, and `--simulator-verbose` are always passed. |
-| `api-level` | `36` | The emulator's Android API level. A NativePHP 4.6 or 4.7 app needs 33 or newer. |
+| `api-level` | `36` | The emulator's Android API level. A NativePHP 4.6 to 4.9 app needs 33 or newer. |
 | `system-image` | `google_apis` | The emulator's system image, as in `system-images;android-36;google_apis;x86_64`. |
 | `device-profile` | `pixel_7` | The device the emulator copies, from `avdmanager list device`. |
 | `avd-name` | `Pixel` | The emulator's AVD name. A suite with an `->android([...])` list needs it to be one of those. |
