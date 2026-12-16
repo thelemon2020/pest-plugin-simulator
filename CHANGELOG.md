@@ -14,6 +14,7 @@ From 1.0 this package follows [semantic versioning](https://semver.org). The REA
 
 ### Fixed
 
+- **The iOS action warms up the Simulator before the tests.** On a fresh macOS runner, the boot, Xcode's device list and the first build were slow enough to fail the first tests. The action now boots the iPhone, waits for Xcode to list it, and builds the app before the tests, again if the first build fails. Pass `warm-up: false` to skip it.
 - **A tap on an iOS Simulator turned to landscape lands where it was aimed.** Where idb cannot read how the Simulator is turned, as on GitHub's macOS runner, it takes taps, presses and swipes as points on the upright screen. The plugin now turns each point from the app's landscape layout before it sends it.
 - **`rotate()` turns the iOS Simulator when idb cannot say how it is turned (#69).** On GitHub's macOS 26 runner, `get_orientation` fails. The plugin now turns the Simulator anyway, and puts back portrait at the end.
 

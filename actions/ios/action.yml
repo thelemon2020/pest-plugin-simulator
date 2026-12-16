@@ -34,6 +34,11 @@ inputs:
       More PHP extensions to set up, in setup-php's format, beside the ones the build
       needs.
     default: ''
+  warm-up:
+    description: >-
+      Whether to boot the Simulator and build the app before the tests, so the first
+      tests do not wait out a fresh runner's slow start.
+    default: 'true'
   artifact-prefix:
     description: >-
       The start of the artifacts' names: <prefix>-timings and <prefix>-failures. Give
@@ -117,6 +122,96 @@ runs:
       shell: bash
       working-directory: ${{ inputs.app-directory }}
       run: php artisan native:install ios --no-interaction
+
+    # A fresh runner is slow to start. In one run the boot took 99 seconds, and native:run
+    # stopped because `xcrun xctrace list devices` ran past the 60 seconds NativePHP gives
+    # it. The rebuild took 205 seconds, and the app answered slowly for minutes after. The
+    # first three tests failed on that, and every test after them passed. This pays for
+    # the start before the tests: it boots the iPhone the plugin would pick, waits out
+    # xctrace with no limit, wakes the location service, and builds the app once, again
+    # if the first build fails. The plugin then finds the Simulator booted and the app
+    # installed, and goes straight to the tests. Nothing here fails the job: what is
+    # still wrong fails in the tests, where the plugin reports it.
+    - name: Warm up the Simulator
+      if: inputs.warm-up == 'true'
+      shell: bash
+      working-directory: ${{ inputs.app-directory }}
+      env:
+        PEST_ARGUMENTS: ${{ inputs.pest-arguments }}
+      run: |
+        set -uo pipefail
+        export LC_ALL=en_US.UTF-8
+        took() { echo "$1 took $(( SECONDS - $2 ))s"; }
+
+        arguments=()
+        eval "arguments=($PEST_ARGUMENTS)"
+        device=''
+        devices=0
+        build=true
+        for argument in "${arguments[@]}"; do
+          case "$argument" in
+            --device=*) device="${argument#--device=}"; devices=$(( devices + 1 )) ;;
+            --parallel|-p|--wipe) echo "::notice::$argument starts other Simulators, so only xctrace is warmed up."; devices=2 ;;
+            --rebuild) build=false ;;
+          esac
+        done
+        device="${device#ios:}"
+        if [ "$devices" -gt 1 ] || [[ "$device" == android:* || "$device" == *,* ]]; then
+          device='-'
+        fi
+
+        # Without the hardware keyboard on, the plugin turns it on and boots the
+        # Simulator again.
+        defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool YES
+
+        udid=''
+        if [ "$device" != '-' ]; then
+          udid=$(xcrun simctl list devices available -j | DEVICE="$device" php -r '
+            require "vendor/autoload.php";
+            $json = stream_get_contents(STDIN);
+            $name = getenv("DEVICE") ?: NativePhp\Simulator\SimulatorList::latestIphone($json);
+            fwrite(STDERR, "Warming up $name\n");
+            echo NativePhp\Simulator\SimulatorList::udidFor($json, $name);
+          ') || udid=''
+        fi
+        if [ -n "$udid" ]; then
+          xcrun simctl boot "$udid" 2>/dev/null || true
+        fi
+
+        # native:run lists devices with xctrace. Its first call on a runner is the slow one.
+        start=$SECONDS
+        xcrun xctrace list devices > /dev/null 2>&1 || echo "::warning::xcrun xctrace list devices failed."
+        took 'xctrace list devices' "$start"
+
+        [ -n "$udid" ] || exit 0
+
+        start=$SECONDS
+        if ! xcrun simctl bootstatus "$udid" -b > /dev/null; then
+          echo "::warning::The Simulator did not finish booting. The tests boot it themselves."
+          exit 0
+        fi
+        took 'The boot' "$start"
+
+        # The first location call after a boot waits on the location service. It runs
+        # while the app builds.
+        xcrun simctl privacy "$udid" reset location dev.nativephp.simulator.warmup > /dev/null 2>&1 &
+        location=$!
+
+        if [ "$build" = true ]; then
+          for attempt in 1 2; do
+            start=$SECONDS
+            if php artisan native:run ios "$udid" --build=debug --no-tty; then
+              took 'native:run' "$start"
+              break
+            fi
+            took "native:run attempt $attempt, which failed," "$start"
+            [ "$attempt" = 2 ] && echo "::warning::native:run failed twice. The first test builds the app again."
+          done
+        fi
+
+        start=$SECONDS
+        wait "$location" || true
+        took 'The rest of the location warm-up' "$start"
 
     # No --device: the plugin takes the newest iPhone the runner's Xcode has.
     - name: Run the device tests
