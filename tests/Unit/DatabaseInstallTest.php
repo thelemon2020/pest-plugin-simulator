@@ -206,3 +206,66 @@ function removeTree(string $path): void
 
     rmdir($path);
 }
+
+it('stops the ios app launchd still runs when simctl finds nothing to terminate', function () {
+    $container = sys_get_temp_dir().'/simulator-ios-'.uniqid('', true);
+    mkdir($container);
+    $source = sys_get_temp_dir().'/simulator-source-'.uniqid('', true).'.sqlite';
+    file_put_contents($source, 'db');
+
+    Configuration::configure(['bundle_id' => 'com.example.app']);
+    $command = new RecordingCommand($container);
+    $command->failures = ['terminate' => 'Simulator device failed to terminate com.example.app. found nothing to terminate'];
+    $lists = 0;
+    $command->responder = function (string $binary, array $arguments) use (&$lists): ?string {
+        if ($arguments !== ['simctl', 'spawn', 'UDID', 'launchctl', 'list']) {
+            return null;
+        }
+
+        return ++$lists === 1
+            ? "PID\tStatus\tLabel\n31654\t0\tUIKitApplication:com.example.app[7a20][rb-legacy]\n-\t0\tUIKitApplication:com.example.app[11c3][rb-legacy]\n4120\t0\tUIKitApplication:com.example.app.widget[0b2e][rb-legacy]\n"
+            : "PID\tStatus\tLabel\n-\t0\tUIKitApplication:com.example.app[11c3][rb-legacy]\n";
+    };
+    $driver = new IosDriver(new Device('ios', 'iPhone 17', true), Configuration::resolve(), $command);
+    (new ReflectionProperty(IosDriver::class, 'udid'))->setValue($driver, 'UDID');
+
+    try {
+        $driver->installDatabase($source);
+
+        expect(array_slice($command->calls, 0, 4))->toBe([
+            ['xcrun', ['simctl', 'terminate', 'UDID', 'com.example.app']],
+            ['xcrun', ['simctl', 'spawn', 'UDID', 'launchctl', 'list']],
+            ['xcrun', ['simctl', 'spawn', 'UDID', 'launchctl', 'stop', 'UIKitApplication:com.example.app[7a20][rb-legacy]']],
+            ['xcrun', ['simctl', 'spawn', 'UDID', 'launchctl', 'list']],
+        ])->and($lists)->toBe(2);
+    } finally {
+        unlink($source);
+        removeTree($container);
+    }
+});
+
+it('looks no further when simctl finds nothing to terminate and launchd runs no app', function () {
+    $container = sys_get_temp_dir().'/simulator-ios-'.uniqid('', true);
+    mkdir($container);
+    $source = sys_get_temp_dir().'/simulator-source-'.uniqid('', true).'.sqlite';
+    file_put_contents($source, 'db');
+
+    Configuration::configure(['bundle_id' => 'com.example.app']);
+    $command = new RecordingCommand($container);
+    $command->failures = ['terminate' => 'No such process', 'launchctl' => 'spawn failed'];
+    $driver = new IosDriver(new Device('ios', 'iPhone 17', true), Configuration::resolve(), $command);
+    (new ReflectionProperty(IosDriver::class, 'udid'))->setValue($driver, 'UDID');
+
+    try {
+        $driver->installDatabase($source);
+
+        expect(array_slice($command->calls, 0, 3))->toBe([
+            ['xcrun', ['simctl', 'terminate', 'UDID', 'com.example.app']],
+            ['xcrun', ['simctl', 'spawn', 'UDID', 'launchctl', 'list']],
+            ['xcrun', ['simctl', 'get_app_container', 'UDID', 'com.example.app', 'data']],
+        ]);
+    } finally {
+        unlink($source);
+        removeTree($container);
+    }
+});

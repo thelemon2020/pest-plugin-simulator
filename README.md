@@ -1011,7 +1011,7 @@ jobs:
           tests: tests/Simulator
 ```
 
-The action installs `idb_companion` 1.6.6, the version this repository's iOS job runs, from Facebook's release archive, checked against its checksum. Facebook's tap only offers the newest. It runs the tests on the newest iPhone the runner's Xcode has. Pass `--device` in `pest-arguments` for another. Its inputs are the Android action's, without the emulator ones: `app-directory`, `tests`, `pest-arguments`, `setup-php`, `php-version`, `php-extensions`, and `artifact-prefix`, which is `ios` by default. A macOS runner's minutes cost ten times a Linux runner's, so this repository runs its iOS job by hand and once a week.
+The action installs `idb_companion` 1.6.6, the version this repository's iOS job runs, from Facebook's release archive, checked against its checksum. Facebook's tap only offers the newest. It runs the tests on the newest iPhone the runner's Xcode has. Pass `--device` in `pest-arguments` for another. Its inputs are the Android action's, without the emulator ones: `app-directory`, `tests`, `pest-arguments`, `setup-php`, `php-version`, `php-extensions`, and `artifact-prefix`, which is `ios` by default. It has one more, `warm-up`, which is `true` by default. Before the tests, it boots the iPhone, waits for Xcode to list it, and builds the app, again if the first build fails. A fresh macOS runner is slow to start, and without it the first tests can fail on that. With `--parallel` or `--wipe` in `pest-arguments`, the tests start other Simulators, so it only waits for Xcode. A macOS runner's minutes cost ten times a Linux runner's, so this repository runs its iOS job by hand and once a week.
 
 ### Parallel runs
 

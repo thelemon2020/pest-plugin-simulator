@@ -14,6 +14,9 @@ From 1.0 this package follows [semantic versioning](https://semver.org). The REA
 
 ### Fixed
 
+- **A tap waits for NativePHP's iOS splash screen to go.** The app draws its first screen under the splash, so a test could find a button while the splash still covered it, and the tap did nothing. On GitHub's macOS runner that dropped the Pay tap in the sample app's Orders tests. A touch now waits until the splash has left, and the trace says how long it waited.
+- **A test's database reaches an iOS app that simctl lost track of.** simctl could say there was nothing to terminate while the app was still on screen. The database was then copied under the running app, and the test's link went to it, which stayed on the last test's screen. The plugin now asks launchd inside the Simulator and stops the app there.
+- **The iOS action warms up the Simulator before the tests.** On a fresh macOS runner, the boot, Xcode's device list and the first build were slow enough to fail the first tests. The action now boots the iPhone, waits for Xcode to list it, and builds the app before the tests, again if the first build fails. Pass `warm-up: false` to skip it.
 - **A tap on an iOS Simulator turned to landscape lands where it was aimed.** Where idb cannot read how the Simulator is turned, as on GitHub's macOS runner, it takes taps, presses and swipes as points on the upright screen. The plugin now turns each point from the app's landscape layout before it sends it.
 - **`rotate()` turns the iOS Simulator when idb cannot say how it is turned (#69).** On GitHub's macOS 26 runner, `get_orientation` fails. The plugin now turns the Simulator anyway, and puts back portrait at the end.
 
